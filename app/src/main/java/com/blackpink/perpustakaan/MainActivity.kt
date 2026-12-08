@@ -1,12 +1,15 @@
 package com.blackpink.perpustakaan
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.blackpink.perpustakaan.databinding.ActivityMainBinding
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.blackpink.perpustakaan.adapter.BukuAdapter
 import com.blackpink.perpustakaan.api.ApiConfig
+import com.blackpink.perpustakaan.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -17,97 +20,132 @@ import java.net.SocketTimeoutException
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var adapter: BukuAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Cek koneksi jika btnTest diklik
-        binding.btnTestConnection.setOnClickListener {
-            cekKoneksiApi()
+        setupRecyclerView()
+        setupActions()
+        loadData()   // langsung ambil data saat aplikasi dibuka
+    }
+
+    // Menyiapkan list: klik item -> tampilkan detail
+    private fun setupRecyclerView() {
+        adapter = BukuAdapter(
+            onItemClick = { b -> showDetail(b.id) }
+        )
+        binding.rvBuku.layoutManager = LinearLayoutManager(this)
+        binding.rvBuku.adapter = adapter
+    }
+
+    // Tombol Cari dan Reset
+    private fun setupActions() {
+        binding.btnCari.setOnClickListener {
+            val keyword = binding.etSearch.text.toString().trim()
+            loadData(keyword.ifEmpty { null })
+        }
+        binding.btnReset.setOnClickListener {
+            binding.etSearch.text?.clear()
+            loadData()
         }
     }
 
-    private fun cekKoneksiApi() {
-        // 1. Tampilkan indikator loading dan status awal
+    // GET list (atau search kalau keyword diisi)
+    private fun loadData(keyword: String? = null) {
         binding.progressBar.visibility = View.VISIBLE
-        binding.btnTestConnection.isEnabled = false
-        updateStatus(
-            "Status: Menghubungkan ke server...",
-            Color.DKGRAY
-        )
+        binding.tvEmpty.visibility = View.GONE
 
-        // 2. Jalankan request jaringan menggunakan Coroutine
+        // lifecycleScope.launch = coroutine yang otomatis berhenti kalau Activity ditutup
         lifecycleScope.launch {
             try {
-                // Eksekusi panggilan Retrofit di thread IO
+                // Dispatchers.IO = kerja jaringan di thread latar belakang,
+                // supaya tidak kena NetworkOnMainThreadException
                 val response = withContext(Dispatchers.IO) {
-                    ApiConfig.getApiService().getDaftarBuku()
+                    if (keyword.isNullOrEmpty()) {
+                        ApiConfig.getApiService().getDaftarBuku()
+                    } else {
+                        ApiConfig.getApiService().searchBuku(keyword)
+                    }
                 }
 
-                // 3. Penanganan HTTP Response
                 if (response.isSuccessful) {
-                    val body = response.body()
-                    val jumlahData = body?.data?.size ?: 0
+                    val list = response.body()?.data.orEmpty()
+                    adapter.updateData(list)
+                    binding.tvJudul.text = "Data Buku (${list.size})"
 
-                    updateStatus(
-                        "Status: Terhubung (HTTP ${response.code()})\n" +
-                                "Pesan: ${body?.message ?: "OK"} " +
-                                "($jumlahData data ditemukan)",
-                        Color.parseColor("#2E7D32")
-                    )
+                    if (list.isEmpty()) {
+                        binding.tvEmpty.visibility = View.VISIBLE
+                        binding.tvEmpty.text =
+                            if (keyword.isNullOrEmpty()) "Belum ada data"
+                            else "Tidak ditemukan untuk \"$keyword\""
+                    }
                 } else {
-                    // Server merespons, tetapi mengembalikan kode error
-                    updateStatus(
-                        "Status: Gagal merespons " +
-                                "(HTTP ${response.code()} - ${response.message()})",
-                        Color.parseColor("#C62828")
-                    )
+                    adapter.updateData(emptyList())
+                    binding.tvEmpty.visibility = View.VISIBLE
+                    binding.tvEmpty.text = "Gagal memuat (HTTP ${response.code()})"
                 }
-
             } catch (e: SocketTimeoutException) {
-                // 4. Penanganan waktu koneksi habis
-                updateStatus(
-                    "Status: Timeout — Server terlalu lama merespons. " +
-                            "Periksa IP dan port server.",
-                    Color.parseColor("#C62828")
-                )
-
+                tampilError("Timeout — periksa IP & server.")
             } catch (e: IOException) {
-                // Penanganan masalah jaringan atau server
-                updateStatus(
-                    "Status: Gagal terhubung ke jaringan " +
-                            "(${e.localizedMessage})",
-                    Color.parseColor("#C62828")
-                )
-
+                tampilError("Gagal terhubung (${e.localizedMessage})")
             } catch (e: HttpException) {
-                // Penanganan kesalahan HTTP
-                updateStatus(
-                    "Status: Kesalahan HTTP (${e.code()})",
-                    Color.parseColor("#C62828")
-                )
-
+                tampilError("Kesalahan HTTP (${e.code()})")
             } catch (e: Exception) {
-                // Penanganan kesalahan lainnya
-                updateStatus(
-                    "Status: Terjadi kesalahan " +
-                            "(${e.localizedMessage})",
-                    Color.parseColor("#C62828")
-                )
-
+                tampilError("Terjadi kesalahan (${e.localizedMessage})")
             } finally {
-                // 5. Sembunyikan loading dan aktifkan kembali tombol
                 binding.progressBar.visibility = View.GONE
-                binding.btnTestConnection.isEnabled = true
             }
         }
     }
 
-    // Fungsi pembaruan status koneksi pada UI
-    private fun updateStatus(pesan: String, warna: Int) {
-        binding.tvConnectionStatus.text = pesan
-        binding.tvConnectionStatus.setTextColor(warna)
+    private fun tampilError(pesan: String) {
+        adapter.updateData(emptyList())
+        binding.tvEmpty.visibility = View.VISIBLE
+        binding.tvEmpty.text = pesan
+    }
+
+    // GET detail: dipanggil saat item diklik
+    private fun showDetail(id: String) {
+        lifecycleScope.launch {
+            try {
+                val response = withContext(Dispatchers.IO) {
+                    ApiConfig.getApiService().getDetailBuku(id)
+                }
+
+                if (response.isSuccessful) {
+                    val b = response.body()?.data
+                    if (b != null) {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Detail Buku")
+                            .setMessage(
+                                "ID: ${b.id}\n" +
+                                        "ISBN: ${b.isbn ?: "-"}\n" +
+                                        "Judul: ${b.judulBuku ?: "-"}\n" +
+                                        "Pengarang: ${b.pengarang ?: "-"}\n" +
+                                        "Tahun terbit: ${b.tahunTerbit ?: "-"}"
+                            )
+                            .setPositiveButton("Tutup", null)
+                            .show()
+                    } else {
+                        Toast.makeText(this@MainActivity, "Data tidak ditemukan", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Detail gagal (HTTP ${response.code()})",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Gagal memuat detail (${e.localizedMessage})",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 }
