@@ -43,3 +43,22 @@ data class Buku(
     @SerializedName("tahun_terbit")
     val tahunTerbit: String? = null
 )
+
+
+// Untuk POST: data = {"id": ...}, bukan list
+data class BukuPostResponse(
+    @SerializedName("status")
+    val status: Boolean,
+
+    @SerializedName("message")
+    val message: String? = null,
+
+    @SerializedName("data")
+    val data: PostId? = null
+)
+
+data class PostId(
+    @SerializedName("id")
+    val id: String? = null
+)
+
