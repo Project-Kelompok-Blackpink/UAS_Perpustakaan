@@ -6,40 +6,74 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.blackpink.perpustakaan.api.ApiConfig
-import com.blackpink.perpustakaan.databinding.ActivityTambahBukuBinding
+import com.blackpink.perpustakaan.databinding.ActivityEditBukuBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import retrofit2.HttpException
 import retrofit2.Response
-import org.json.JSONObject
+import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
+import org.json.JSONObject
 
-class TambahBukuActivity : AppCompatActivity() {
+class EditBukuActivity : AppCompatActivity() {
 
-    private lateinit var binding: ActivityTambahBukuBinding
+    companion object {
+        const val EXTRA_ID = "EXTRA_ID"
+        const val EXTRA_ISBN = "EXTRA_ISBN"
+        const val EXTRA_JUDUL_BUKU = "EXTRA_JUDUL_BUKU"
+        const val EXTRA_PENGARANG = "EXTRA_PENGARANG"
+        const val EXTRA_TAHUN_TERBIT = "EXTRA_TAHUN_TERBIT"
+    }
+
+    private lateinit var binding: ActivityEditBukuBinding
+    private var bukuId: String = ""
 
     private fun parseErrorMessage(response: Response<*>): String {
         return try {
             val raw = response.errorBody()?.string()
             if (raw.isNullOrEmpty()) return response.message()
             JSONObject(raw).optString("message", response.message())
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             response.message()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityTambahBukuBinding.inflate(layoutInflater)
+        binding = ActivityEditBukuBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        supportActionBar?.title = "Tambah Buku"
+        supportActionBar?.title = "Edit Buku"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
+        bukuId = intent.getStringExtra(EXTRA_ID).orEmpty()
+
+        binding.etIsbn.setText(
+            intent.getStringExtra(EXTRA_ISBN).orEmpty()
+        )
+        binding.etJudulBuku.setText(
+            intent.getStringExtra(EXTRA_JUDUL_BUKU).orEmpty()
+        )
+        binding.etPengarang.setText(
+            intent.getStringExtra(EXTRA_PENGARANG).orEmpty()
+        )
+        binding.etTahunTerbit.setText(
+            intent.getStringExtra(EXTRA_TAHUN_TERBIT).orEmpty()
+        )
+
+        if (bukuId.isEmpty()) {
+            Toast.makeText(
+                this,
+                "ID buku tidak valid",
+                Toast.LENGTH_SHORT
+            ).show()
+            finish()
+            return
+        }
+
         binding.btnSimpan.setOnClickListener {
-            simpan()
+            update()
         }
     }
 
@@ -48,31 +82,28 @@ class TambahBukuActivity : AppCompatActivity() {
         return true
     }
 
-    private fun simpan() {
+    private fun update() {
         val isbn = binding.etIsbn.text.toString().trim()
         val judulBuku = binding.etJudulBuku.text.toString().trim()
         val pengarang = binding.etPengarang.text.toString().trim()
         val tahunTerbit = binding.etTahunTerbit.text.toString().trim()
 
-        // 1. Validasi client-side (sebelum request)
-        if (isbn.isEmpty() || judulBuku.isEmpty() ||
-            pengarang.isEmpty() || tahunTerbit.isEmpty()) {
+        if (
+            isbn.isEmpty() ||
+            judulBuku.isEmpty() ||
+            pengarang.isEmpty() ||
+            tahunTerbit.isEmpty()
+        ) {
             Toast.makeText(
                 this,
-                "Lengkapi ISBN, Judul Buku, Pengarang, dan Tahun Terbit",
+                "Lengkapi semua data buku",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
-        if (tahunTerbit.toIntOrNull() == null) {
-            binding.etTahunTerbit.error = "Tahun terbit harus angka"
-            return
-        }
-
-        // Kunci tombol agar tidak double-click
         binding.btnSimpan.isEnabled = false
-        binding.btnSimpan.text = "Menyimpan..."
+        binding.btnSimpan.text = "Mengupdate..."
         binding.progressBar.visibility = View.VISIBLE
 
         lifecycleScope.launch {
@@ -85,22 +116,19 @@ class TambahBukuActivity : AppCompatActivity() {
                 )
 
                 val response = withContext(Dispatchers.IO) {
-                    ApiConfig.getApiService().addBuku(body)
+                    ApiConfig.getApiService().updateBuku(bukuId, body)
                 }
 
-                // Kalau sukses
                 if (response.isSuccessful && response.body()?.status == true) {
                     Toast.makeText(
-                        this@TambahBukuActivity,
-                        "Tersimpan",
+                        this@EditBukuActivity,
+                        "Buku berhasil diupdate",
                         Toast.LENGTH_SHORT
                     ).show()
 
                     setResult(RESULT_OK)
                     finish()
-
                 } else {
-                    // Gagal, kembalikan code dan pesan dari server
                     val code = response.code()
                     val msg = if (response.body() != null) {
                         response.body()?.message ?: response.message()
@@ -109,43 +137,38 @@ class TambahBukuActivity : AppCompatActivity() {
                     }
 
                     Toast.makeText(
-                        this@TambahBukuActivity,
+                        this@EditBukuActivity,
                         "Gagal ($code): $msg",
                         Toast.LENGTH_LONG
                     ).show()
                 }
-
             } catch (e: SocketTimeoutException) {
                 Toast.makeText(
-                    this@TambahBukuActivity,
-                    "Timeout — periksa IP & port server",
+                    this@EditBukuActivity,
+                    "Timeout — periksa IP dan port",
                     Toast.LENGTH_LONG
                 ).show()
-
             } catch (e: IOException) {
                 Toast.makeText(
-                    this@TambahBukuActivity,
+                    this@EditBukuActivity,
                     "Gagal terhubung (${e.localizedMessage})",
                     Toast.LENGTH_LONG
                 ).show()
-
             } catch (e: HttpException) {
                 Toast.makeText(
-                    this@TambahBukuActivity,
+                    this@EditBukuActivity,
                     "Kesalahan HTTP (${e.code()})",
                     Toast.LENGTH_LONG
                 ).show()
-
             } catch (e: Exception) {
                 Toast.makeText(
-                    this@TambahBukuActivity,
+                    this@EditBukuActivity,
                     "Terjadi kesalahan (${e.localizedMessage})",
                     Toast.LENGTH_LONG
                 ).show()
-
             } finally {
                 binding.btnSimpan.isEnabled = true
-                binding.btnSimpan.text = "SIMPAN"
+                binding.btnSimpan.text = "UPDATE"
                 binding.progressBar.visibility = View.GONE
             }
         }

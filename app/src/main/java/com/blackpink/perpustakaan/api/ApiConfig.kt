@@ -6,7 +6,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object ApiConfig {
-    private const val BASE_URL = "http://192.168.100.80/uts_perpustakaan/api/"
+    private const val BASE_URL = "http://192.168.100.70/uts_perpustakaan/uts_perpustakaan/api/"
 
     fun getApiService(): ApiInterface {
         val logging = HttpLoggingInterceptor().apply {

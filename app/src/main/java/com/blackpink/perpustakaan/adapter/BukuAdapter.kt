@@ -8,10 +8,11 @@ import com.blackpink.perpustakaan.model.Buku
 
 class BukuAdapter(
     private var items: List<Buku> = emptyList(),
-    private val onItemClick: (Buku) -> Unit = {}
+    private val onItemClick: (Buku) -> Unit = {},
+    private val onEdit: (Buku) -> Unit = {},
+    private val onHapus: (Buku) -> Unit = {}
 ) : RecyclerView.Adapter<BukuAdapter.ViewHolder>() {
 
-    // ViewHolder = pemegang view satu baris
     inner class ViewHolder(
         private val binding: ItemBukuBinding
     ) : RecyclerView.ViewHolder(binding.root) {
@@ -21,6 +22,8 @@ class BukuAdapter(
             binding.tvPengarang.text = "Pengarang: ${b.pengarang ?: "-"}"
             binding.tvTahun.text = "Tahun terbit: ${b.tahunTerbit ?: "-"}"
             binding.root.setOnClickListener { onItemClick(b) }
+            binding.btnEdit.setOnClickListener { onEdit(b) }
+            binding.btnHapus.setOnClickListener { onHapus(b) }
         }
     }
 
