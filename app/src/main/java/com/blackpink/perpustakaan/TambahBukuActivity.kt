@@ -65,9 +65,15 @@ class TambahBukuActivity : AppCompatActivity() {
             return
         }
 
-        if (tahunTerbit.toIntOrNull() == null) {
-            binding.etTahunTerbit.error = "Tahun terbit harus angka"
+        if (isbn.length < 13) {
+            binding.etIsbn.error = "ISBN minimal 13 karakter"
             return
+        }
+
+        if (tahunTerbit.isEmpty() || tahunTerbit.toInt() < 2000 || tahunTerbit.toInt() > 2026) {
+            binding.etTahunTerbit.error = "Tahun terbit harus antara 2000-2026"
+            return
+
         }
 
         // Kunci tombol agar tidak double-click
