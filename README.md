@@ -8,8 +8,8 @@
 **Anggota Kelompok dan Pembagian Tugas:**
 
 1. Redia Yuana Dinandika Tjandring (2511500027) — Tema, ERD, database, endpoint API, BASE_URL, dan demo koneksi.
-2. Monica Trie Hapsari (2511500079) — Fitur GET (list, search, detail), Adapter, dan RecyclerView.
-3. Maharani Indah Saputri (2511500082) — Form POST, validasi input, dan demo HTTP 201/409/404.
+2. Maharani Indah Saputri (2511500082) — Fitur GET (list, search, detail), Adapter, dan RecyclerView.
+3. Monica Trie Hapsari (2511500079) — Form POST, validasi input, dan demo HTTP 201/409/404.
 4. Chelsea Clarisa (2511500065) — Fitur PUT/DELETE, refresh data, README.md, screenshot, dan kesimpulan.
 
 ## 2. Link Repository REST API dan Endpoint
