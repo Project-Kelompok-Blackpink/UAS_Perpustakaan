@@ -15,13 +15,12 @@ Link Repository REST API: https://github.com/Project-Kelompok-Blackpink/uts_perp
 Endpoint utama yang digunakan: api/buku.php
 
 3. Mapping Field
-| No | Nama Field | Tipe Data | Keterangan |
-|---|---|---|---|
-| 1 | id_buku | Integer | ID buku |
-| 2 | judul | String | Judul buku |
-| 3 | penulis | String | Nama penulis |
-| 4 | penerbit | String | Nama penerbit |
-| 5 | tahun_terbit | Integer | Tahun terbit |
+No | Nama Field | Tipe Data | Keterangan
+1 | Id_buku | Integer | ID buku
+2 | Judul | String | Judul buku
+3 | Penulis | String | Nama penulis
+4 | Penerbit | String | Nama penerbit
+5 | Tahun_terbit | Integer | Tahun terbit
 
 5. BASE_URL dan Perangkat
 BASE_URL yang digunakan: http://192.168.100.15/uts_perpustakaan/api/
